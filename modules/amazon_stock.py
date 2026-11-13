@@ -238,12 +238,12 @@ async def check_product(page: Page, url: str) -> ProductCheck:
 def _format_alert(product: ProductCheck) -> str:
     now = datetime.now(LOCAL_TIMEZONE).strftime("%d %b %Y, %I:%M:%S %p IST")
     return (
-        "🎮 PlayStation gift card is in stock!\n\n"
-        "Store: Amazon India\n"
-        f"Product: {product.title}\n"
-        f"Price: {product.price}\n"
-        f"Link: {product.url}\n"
-        f"Checked: {now}"
+        "<b>PlayStation gift card is in stock!</b>\n\n"
+        "<b>Store:</b> <i>Amazon India</i>\n"
+        f"<b>Product:</b> <i>{product.title}</i>\n"
+        f"<b>Price:</b> <i>{product.price}</i>\n"
+        f"<b>Link:</b> <i>{product.url}</i>\n"
+        f"<b>Checked:</b> <i>{now}</i>"
     )
 
 

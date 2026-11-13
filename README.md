@@ -1,6 +1,6 @@
 ﻿# PlayStation Gift Card Stock Alert Bot
 
-A Telegram bot that checks PlayStation gift card availability across Amazon India, Flipkart, Games The Shop, and DigiStore. Each confirmed in-stock product triggers a message with the store, product name, price, direct link, and check time.
+A Telegram bot that checks PlayStation gift card availability across Amazon India, Flipkart, Games The Shop, DigiStore, HGWorld, SimplyGaming, and Rooter Shop. Each confirmed in-stock product triggers a message with the store, product name, price, direct link, and check time.
 
 ## Monitored stores
 
@@ -10,8 +10,11 @@ A Telegram bot that checks PlayStation gift card availability across Amazon Indi
 | Flipkart        |    6     | `data/flipkart_stock_state.json`       |
 | Games The Shop  |    3     | `data/games_the_shop_stock_state.json` |
 | DigiStore       |    3     | `data/digi_store_stock_state.json`     |
+| HGWorld         |    7     | `data/hgworld_stock_state.json`        |
+| SimplyGaming    |    5     | `data/simplygaming_stock_state.json`   |
+| Rooter Shop     |    5     | `data/rooter_stock_state.json`         |
 
-The monitor modules and product URLs are in `modules/`. `bot.py` starts all four monitors and sends alerts to the configured Telegram chat. Flipkart, Games The Shop, and DigiStore repeat an alert every five minutes while a product remains in stock. Amazon sends an alert when a product changes to in stock.
+The monitor modules and product URLs are in `modules/`. `bot.py` starts all seven monitors and sends alerts to the configured Telegram chat. Flipkart, Games The Shop, DigiStore, HGWorld, SimplyGaming, and Rooter Shop repeat an alert every five minutes while a product remains in stock. Amazon sends an alert when a product changes to in stock.
 
 Unclear page content and access checks are treated as `unknown` and do not trigger alerts. Stock state is saved between runs in the corresponding JSON file. Keep these files in place so the bot can remember the last known status and alert time.
 
@@ -56,5 +59,8 @@ Set optional values in `.env`:
 - `LOG_LEVEL`: Python logging level (default `INFO`).
 
 The monitors visit products one by one and pause briefly between pages to limit request bursts. A repeat alert can arrive slightly after five minutes because it is sent on the next polling pass.
+
+HGWorld is checked through its public WooCommerce Store API, so its monitor does not launch a browser.
+
 
 

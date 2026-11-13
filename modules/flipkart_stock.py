@@ -108,7 +108,7 @@ def _structured_product(soup: BeautifulSoup) -> tuple[str, str, str]:
     return "", "", ""
 
 
-def _classify(soup: BeautifulSoup, structured_availability: str = "", price: str = "") -> tuple[Stock, str]:
+def _classify(soup: BeautifulSoup, structured_availability: str = "") -> tuple[Stock, str]:
     text = " ".join(soup.stripped_strings).lower()
     availability = structured_availability.lower()
     blocked = ("captcha", "verify you are", "robot or human", "access denied")
@@ -138,12 +138,9 @@ def _classify(soup: BeautifulSoup, structured_availability: str = "", price: str
 
     if "in stock" in text:
         return "in_stock", "Flipkart page says in stock"
-    # Some Flipkart pages show a live seller and delivery promise without a
-    # button label. Require both signals and a displayed price to avoid
-    # treating a bare product description as availability.
-    if price != "Unknown" and "delivery by" in text and ("fulfilled by" in text or "seller:" in text):
-        return "in_stock", "Flipkart shows a seller and delivery estimate"
-    return "unknown", "No clear stock signal found"
+    # A seller and delivery estimate can remain visible when purchase is
+    # blocked until login or checkout. They are not enough to confirm stock.
+    return "unknown", "No active purchase control or structured stock signal found"
 
 
 async def _check(page: Page, url: str) -> ProductCheck:
@@ -175,7 +172,7 @@ async def _check(page: Page, url: str) -> ProductCheck:
         if visible_price:
             price = f"₹{visible_price.group(1)}"
 
-    stock, detail = _classify(soup, availability, price)
+    stock, detail = _classify(soup, availability)
     return ProductCheck(url, title, price, stock, detail)
 
 
