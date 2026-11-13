@@ -35,14 +35,28 @@ def required_env(name: str) -> str:
     return value
 
 
-def get_destination() -> str | int:
-    raw = os.getenv("CHAT_ID", os.getenv("chat_id", "")).strip()
-    if not raw:
-        raise RuntimeError("Missing required .env setting: chat_id")
-    try:
-        return int(raw)
-    except ValueError:
-        return raw
+def parse_destinations(raw: str) -> list[str | int]:
+    destinations: list[str | int] = []
+    for item in raw.split(","):
+        value = item.strip()
+        if not value:
+            continue
+        try:
+            destination: str | int = int(value)
+        except ValueError:
+            destination = value
+        if destination not in destinations:
+            destinations.append(destination)
+    return destinations
+
+
+def get_destinations() -> list[str | int]:
+    chat_ids = parse_destinations(os.getenv("CHAT_ID") or os.getenv("chat_id", ""))
+    if not chat_ids:
+        raise RuntimeError("Missing required .env setting: CHAT_ID (or chat_id)")
+
+    dm_ids = parse_destinations(os.getenv("DM_ID", ""))
+    return list(dict.fromkeys([*chat_ids, *dm_ids]))
 
 
 async def run() -> None:
@@ -58,17 +72,27 @@ async def run() -> None:
         bot_token=required_env("BOT_TOKEN"),
         workdir=str(ROOT),
     )
-    destination = get_destination()
+    destinations = get_destinations()
 
     await app.start()
     log.info("Telegram bot started; PlayStation GiftCard stock monitor is running")
 
     async def send_alert(message: str) -> None:
-        await app.send_message(
-            destination,
-            message,
-            link_preview_options=LinkPreviewOptions(is_disabled=True),
-        )
+        delivered = 0
+        failures: list[Exception] = []
+        for destination in destinations:
+            try:
+                await app.send_message(
+                    destination,
+                    message,
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
+                delivered += 1
+            except Exception as exc:
+                failures.append(exc)
+                log.warning("Could not send alert to Telegram destination %s: %s", destination, exc)
+        if not delivered and failures:
+            raise RuntimeError("Telegram alert delivery failed for every destination") from failures[0]
 
     try:
         await asyncio.gather(

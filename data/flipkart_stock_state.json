@@ -1,20 +1,8 @@
 {
   "https://www.flipkart.com/sony-interactive-entertainment-europe-rs-3000-playstation-store-gift-card-digital-voucher-delivery-email/p/itma3cec289dd512": "out_of_stock",
   "https://www.flipkart.com/sony-interactive-entertainment-rs-5000-playstation-store-gift-card/p/itm5b2422845fb13": "out_of_stock",
-  "https://www.flipkart.com/playstation-rs-1000-inr-gift-card/p/itm3d59225ae5e13": {
-    "status": "in_stock",
-    "last_alert_at": "2026-11-13T19:08:37+05:30"
-  },
-  "https://www.flipkart.com/playstation-rs-2000-inr-gift-card/p/itmd41e56cc4ca04": {
-    "status": "in_stock",
-    "last_alert_at": "2026-11-13T19:08:43+05:30"
-  },
-  "https://www.flipkart.com/sony-interactive-entertainment-europe-playstation-store-gift-card-4000-inr/p/itm5cb36d77285f5": {
-    "status": "in_stock",
-    "last_alert_at": "2026-11-13T18:42:54+05:30"
-  },
-  "https://www.flipkart.com/playstation-rs-9000-store-gift-card/p/itm9a5cc90ee3729": {
-    "status": "in_stock",
-    "last_alert_at": "2026-11-13T18:43:00+05:30"
-  }
+  "https://www.flipkart.com/playstation-rs-1000-inr-gift-card/p/itm3d59225ae5e13": "out_of_stock",
+  "https://www.flipkart.com/playstation-rs-2000-inr-gift-card/p/itmd41e56cc4ca04": "out_of_stock",
+  "https://www.flipkart.com/sony-interactive-entertainment-europe-playstation-store-gift-card-4000-inr/p/itm5cb36d77285f5": "out_of_stock",
+  "https://www.flipkart.com/playstation-rs-9000-store-gift-card/p/itm9a5cc90ee3729": "out_of_stock"
 }

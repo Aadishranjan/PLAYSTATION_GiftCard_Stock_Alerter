@@ -5,3 +5,4 @@ __pycache__/
 PRD.MD
 .env
 cookies/*
+!cookies/.gitkeep
