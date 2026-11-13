@@ -1,0 +1,5 @@
+Kurigram==2.2.27
+playwright==1.65.1
+beautifulsoup4>=4.12,<5
+python-dotenv>=1,<2
+tzdata>=2024.1
