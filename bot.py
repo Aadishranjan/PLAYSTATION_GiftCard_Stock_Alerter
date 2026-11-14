@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from pyrogram import Client
+from pyrogram import Client, filters
 from pyrogram.types import LinkPreviewOptions
 
 from modules.amazon_stock import monitor_stock
@@ -58,6 +58,18 @@ def get_destinations() -> list[str | int]:
     dm_ids = parse_destinations(os.getenv("DM_ID", ""))
     return list(dict.fromkeys([*chat_ids, *dm_ids]))
 
+START_TEXT = (
+    '<emoji id="5363934885893389858">🎮</emoji> <b>Welcome to PlayStation Stock Alert Bot!</b>\n\n'
+    "<i>Never miss a restock again. I monitor PlayStation stock around the clock "
+    "and send you an alert the moment it becomes available.</i>\n\n"
+    "<b>What you get:</b>\n"
+    '<emoji id="5456140674028019486">⚡</emoji> Instant restock alerts\n'
+    '<emoji id="6129589862413638401">🔗</emoji> Direct purchase link\n'
+    '<emoji id="6129577213734952104">🔔</emoji> Alerts straight to this chat\n\n'
+    '<emoji id="6046607276028991903">✅</emoji> <b>You\'re all set!</b> Just keep this chat open '
+    "and notifications on. I'll message you as soon as stock is live.\n\n"
+    '<i>Stock moves fast. Be ready!</i> <emoji id="5283080528818360566">🚀</emoji>'
+)
 
 async def run() -> None:
     try:
@@ -76,6 +88,10 @@ async def run() -> None:
 
     await app.start()
     log.info("Telegram bot started; PlayStation GiftCard stock monitor is running")
+
+    @app.on_message(filters.command("start"))
+    async def start_command(client: Client, message) -> None:
+        await message.reply_text(START_TEXT)
 
     async def send_alert(message: str) -> None:
         delivered = 0
