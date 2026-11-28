@@ -125,6 +125,26 @@ async def _check_all(page: Page) -> list[ProductCheck]:
     results = []
     for denomination in DENOMINATIONS:
         stock, detail = _check_status_lines(text, denomination)
+        if stock == "unknown":
+            try:
+                option = page.get_by_text(
+                    re.compile(rf"Rs\.?\s*{denomination}\s+Wallet\s+Code", re.IGNORECASE)
+                ).first
+                await option.click(timeout=5_000)
+                pay_button = page.get_by_text(
+                    re.compile(rf"^Pay\s*\u20b9\s*{denomination:,}$", re.IGNORECASE)
+                ).first
+                try:
+                    await pay_button.wait_for(state="visible", timeout=5_000)
+                except PlaywrightError:
+                    pass
+                text = await page.locator("body").inner_text(timeout=5_000)
+                stock, detail = _check_status_lines(text, denomination)
+                if stock == "unknown":
+                    if await pay_button.count() and await pay_button.is_visible() and await pay_button.is_enabled():
+                        stock, detail = "in_stock", "Enabled payment control for this denomination"
+            except PlaywrightError:
+                pass
         title = f"PlayStation Gift Card India - Rs.{denomination} Wallet Code"
         price = f"\u20b9{denomination:,}"
         results.append(ProductCheck(denomination, title, price, stock, detail))
