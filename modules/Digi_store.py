@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -15,9 +16,8 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+from curl_cffi import requests as curl_requests
 from dotenv import load_dotenv
-from playwright.async_api import Error as PlaywrightError
-from playwright.async_api import Page, async_playwright
 
 MODULES_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = MODULES_DIR.parent
@@ -27,6 +27,9 @@ ALERT_REPEAT_SECONDS = 5 * 60
 LOCAL_TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "Asia/Kolkata"))
 STATE_FILE = PROJECT_ROOT / "data" / "digi_store_stock_state.json"
 log = logging.getLogger("digi-store-stock")
+_session_lock = threading.Lock()
+_session: curl_requests.Session | None = None
+_session_warmed = False
 
 PRODUCTS = (
     "https://digistore.co.in/psn-5000-wallet-topup/",
@@ -121,25 +124,38 @@ def _classify(soup: BeautifulSoup, availability: str) -> tuple[Stock, str]:
     return "unknown", "No clear product stock signal found"
 
 
-async def _check(page: Page, url: str) -> ProductCheck:
+def _check(url: str) -> ProductCheck:
+    global _session, _session_warmed
+    fallback_title = "PlayStation wallet top-up"
     try:
-        response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-        if response is not None and response.status >= 400:
-            return ProductCheck(url, "PlayStation wallet top-up", "Unknown", "unknown", f"HTTP {response.status}")
-        try:
-            await page.wait_for_function(
-                "() => /PSN|PlayStation|Availability/i.test(document.body.innerText)",
-                timeout=8_000,
-            )
-        except PlaywrightError:
-            pass
-        await page.wait_for_timeout(1000)
-    except PlaywrightError as exc:
-        return ProductCheck(url, "PlayStation wallet top-up", "Unknown", "unknown", f"Navigation failed: {type(exc).__name__}")
-    if not (urlparse(page.url).hostname or "").endswith("digistore.co.in"):
-        return ProductCheck(url, "PlayStation wallet top-up", "Unknown", "unknown", "Link did not resolve to DigiStore")
+        with _session_lock:
+            if _session is None:
+                _session = curl_requests.Session(impersonate="chrome", timeout=30)
+            session = _session
+            headers = {
+                "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "accept-language": "en-IN,en;q=0.9",
+            }
+            if not _session_warmed:
+                session.get("https://digistore.co.in/", headers=headers)
+                _session_warmed = True
+            response = session.get(url, headers={**headers, "referer": "https://digistore.co.in/"})
+        final_url = str(response.url)
+        host = (urlparse(final_url).hostname or "").lower()
+        if host != "digistore.co.in" and not host.endswith(".digistore.co.in"):
+            return ProductCheck(url, fallback_title, "Unknown", "unknown", "Link did not resolve to DigiStore")
+        if response.status_code >= 400:
+            return ProductCheck(url, fallback_title, "Unknown", "unknown", f"HTTP {response.status_code}")
 
-    soup = BeautifulSoup(await page.content(), "html.parser")
+    except Exception as exc:
+        with _session_lock:
+            if _session is not None:
+                _session.close()
+            _session = None
+            _session_warmed = False
+        return ProductCheck(url, fallback_title, "Unknown", "unknown", f"Request failed: {type(exc).__name__}")
+
+    soup = BeautifulSoup(response.text or "", "html.parser")
     title, structured_price, availability = _structured_product(soup)
     scope = soup.select_one(".product, .product-info, .summary, main") or soup
     title_node = scope.select_one("h1, .product_title")
@@ -150,7 +166,7 @@ async def _check(page: Page, url: str) -> ProductCheck:
         match = re.search(r"(?:₹|Rs\.?\s*)\s*[\d,]+(?:\.\d{1,2})?", scope.get_text(" ", strip=True))
         price = match.group(0) if match else "Unknown"
     stock, detail = _classify(soup, availability)
-    return ProductCheck(url, title, price, stock, detail)
+    return ProductCheck(final_url, title, price, stock, detail)
 
 
 def _alert(product: ProductCheck) -> str:
@@ -167,35 +183,23 @@ def _alert(product: ProductCheck) -> str:
 
 async def monitor_digi_store(send_alert: AlertSender) -> None:
     state = _read_state()
-    async with async_playwright() as playwright:
-        try:
-            browser = await playwright.chromium.launch(headless=True)
-        except PlaywrightError:
-            log.warning("Bundled Chromium missing; trying installed Google Chrome")
-            browser = await playwright.chromium.launch(channel="chrome", headless=True)
-        context = await browser.new_context(locale="en-IN", timezone_id="Asia/Kolkata")
-        page = await context.new_page()
-        try:
-            while True:
-                for url in PRODUCTS:
-                    result = await _check(page, url)
-                    log.info("DigiStore | %s | %s | price=%s | %s", result.stock.upper(), result.title, result.price, result.detail)
-                    previous, last_alert_at = _read_record(state.get(url))
-                    now = datetime.now(LOCAL_TIMEZONE)
-                    due = last_alert_at is None or (now - last_alert_at).total_seconds() >= ALERT_REPEAT_SECONDS
-                    if result.stock == "in_stock" and (previous != "in_stock" or due):
-                        try:
-                            await send_alert(_alert(result))
-                        except Exception:
-                            log.exception("Telegram alert failed; will retry next cycle")
-                        else:
-                            state[url] = {"status": "in_stock", "last_alert_at": now.isoformat(timespec="seconds")}
-                            _save_state(state)
-                    elif result.stock == "out_of_stock":
-                        state[url] = "out_of_stock"
-                        _save_state(state)
-                    await asyncio.sleep(2)
-                await asyncio.sleep(POLL_SECONDS)
-        finally:
-            await context.close()
-            await browser.close()
+    while True:
+        for url in PRODUCTS:
+            result = await asyncio.to_thread(_check, url)
+            log.info("DigiStore | %s | %s | price=%s | %s", result.stock.upper(), result.title, result.price, result.detail)
+            previous, last_alert_at = _read_record(state.get(url))
+            now = datetime.now(LOCAL_TIMEZONE)
+            due = last_alert_at is None or (now - last_alert_at).total_seconds() >= ALERT_REPEAT_SECONDS
+            if result.stock == "in_stock" and (previous != "in_stock" or due):
+                try:
+                    await send_alert(_alert(result))
+                except Exception:
+                    log.exception("Telegram alert failed; will retry next cycle")
+                else:
+                    state[url] = {"status": "in_stock", "last_alert_at": now.isoformat(timespec="seconds")}
+                    _save_state(state)
+            elif result.stock == "out_of_stock":
+                state[url] = "out_of_stock"
+                _save_state(state)
+            await asyncio.sleep(2)
+        await asyncio.sleep(POLL_SECONDS)

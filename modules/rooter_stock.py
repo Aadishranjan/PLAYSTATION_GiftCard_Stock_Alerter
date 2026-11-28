@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+from uuid import uuid4
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -24,7 +25,8 @@ load_dotenv(PROJECT_ROOT / ".env")
 POLL_SECONDS = max(60, int(os.getenv("POLL_SECONDS", "60")))
 ALERT_REPEAT_SECONDS = 5 * 60
 LOCAL_TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "Asia/Kolkata"))
-STATE_FILE = PROJECT_ROOT / "data" / "rooter_stock_state.json"
+STATE_FILE = PROJECT_ROOT / "data" / "rooter_stock_state_runtime.json"
+LEGACY_STATE_FILE = PROJECT_ROOT / "data" / "rooter_stock_state.json"
 PRODUCT_URL = "https://shop.rooter.gg/product/playstation-gift-cards"
 DENOMINATIONS = (1000, 2000, 3000, 4000, 5000)
 log = logging.getLogger("rooter-stock")
@@ -47,17 +49,28 @@ def _state_key(denomination: int) -> str:
 
 
 def _read_state() -> dict[str, object]:
-    try:
-        value = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        return value if isinstance(value, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
+    for path in (STATE_FILE, LEGACY_STATE_FILE):
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(value, dict):
+                return value
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {}
 
 
 def _save_state(state: dict[str, object]) -> None:
-    temporary = STATE_FILE.with_suffix(".tmp")
-    temporary.write_text(json.dumps(state, indent=2), encoding="utf-8")
-    temporary.replace(STATE_FILE)
+    temporary = STATE_FILE.with_name(f"{STATE_FILE.stem}.{os.getpid()}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        os.replace(temporary, STATE_FILE)
+    except OSError as exc:
+        # A locked state file must not stop every store monitor.
+        log.warning("Could not save Rooter stock state; continuing with in-memory state: %s", exc)
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _read_record(value: object) -> tuple[str | None, datetime | None]:

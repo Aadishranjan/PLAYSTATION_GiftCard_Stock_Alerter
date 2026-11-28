@@ -122,6 +122,7 @@ The monitors check product pages sequentially and pause briefly between requests
 | Telegram alerts fail | Check the destination ID and make sure the bot can post there |
 | Flipkart reports `UNKNOWN` | Confirm the cookie file exists at the path above and has not expired |
 | Chromium does not launch on VPS | Run `python -m playwright install --with-deps chromium` |
+| Amazon reports `UNKNOWN` | Check that `curl_cffi` is installed and inspect the logged Amazon fetch detail; Amazon may return a challenge or omit the availability block |
 | Product status is `UNKNOWN` | The page could not be confirmed; unknown results intentionally do not alert |
 
 ## 👨‍💻 Credits

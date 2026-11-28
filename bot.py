@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -25,6 +26,28 @@ logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s %(message)s",
 )
+
+
+class StockColorFormatter(logging.Formatter):
+    COLORS = {
+        "| OUT_OF_STOCK |": "\033[31m",
+        "| IN_STOCK |": "\033[32m",
+        "| UNKNOWN |": "\033[34m",
+    }
+
+    def format(self, record: logging.LogRecord) -> str:
+        message = super().format(record)
+        if not sys.stderr.isatty():
+            return message
+        for marker, color in self.COLORS.items():
+            if marker in message:
+                return f"{color}{message}\033[0m"
+        return message
+
+
+for handler in logging.getLogger().handlers:
+    handler.setFormatter(StockColorFormatter("%(asctime)s %(levelname)s %(message)s"))
+
 log = logging.getLogger("telegram-bot")
 
 

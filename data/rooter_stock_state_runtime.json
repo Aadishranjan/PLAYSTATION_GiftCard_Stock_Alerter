@@ -1,0 +1,22 @@
+{
+  "https://shop.rooter.gg/product/playstation-gift-cards#rs-1000": {
+    "status": "in_stock",
+    "last_alert_at": "2026-11-28T11:48:07+05:30"
+  },
+  "https://shop.rooter.gg/product/playstation-gift-cards#rs-2000": {
+    "status": "in_stock",
+    "last_alert_at": "2026-11-28T11:48:08+05:30"
+  },
+  "https://shop.rooter.gg/product/playstation-gift-cards#rs-3000": {
+    "status": "in_stock",
+    "last_alert_at": "2026-11-28T11:48:08+05:30"
+  },
+  "https://shop.rooter.gg/product/playstation-gift-cards#rs-4000": {
+    "status": "in_stock",
+    "last_alert_at": "2026-11-28T11:48:08+05:30"
+  },
+  "https://shop.rooter.gg/product/playstation-gift-cards#rs-5000": {
+    "status": "in_stock",
+    "last_alert_at": "2026-11-28T11:48:08+05:30"
+  }
+}
